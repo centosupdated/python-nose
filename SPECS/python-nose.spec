@@ -246,9 +246,9 @@ fi
 %endif  # with python3
 
 %changelog
-* Wed Apr 03 2019 Tomas Orsava <torsava@redhat.com> - 1.3.7-30
-- Bumping due to problems with modular RPM upgrade path (#1695587)
-- Related: rhbz#1693974
+* Thu Apr 25 2019 Tomas Orsava <torsava@redhat.com> - 1.3.7-30
+- Bumping due to problems with modular RPM upgrade path
+- Resolves: rhbz#1695587
 
 * Thu Oct 04 2018 Lumír Balhar <lbalhar@redhat.com> - 1.3.7-29
 - Fix alternatives - post and postun sections only with python3
