@@ -1,33 +1,14 @@
 %global modname nose
 
-# Enable building without docs to avoid a circular dependency between this and python-sphinx
-%bcond_with docs
-
-%global desc nose extends the test loading and running features of unit test, making\
-it easier to write, find and run tests.\
-\
-By default, nose will run tests in files or directories under the\
-current working directory whose names include "test" or "Test" at a\
-word boundary (like "test_this" or "functional_test" or "TestClass"\
-but not "libtest"). Test output is similar to that of unit test, but\
-also includes captured stdout output from failing tests, for easy\
-print-style debugging.\
-\
-These features, and many more, are customizable through the use of\
-plugins. Plugins included with nose provide support for doctest, code\
-coverage and profiling, flexible attribute-based test selection,\
-output capture and more.\
-
-
 Name:           python-%{modname}
 Version:        1.3.7
-Release:        22%{?dist}
+Release:        33%{?dist}
 BuildArch:      noarch
 
 License:        LGPLv2+ and Public Domain
-Summary:        Discovery-based unit test extension for Python
+Summary:        Deprecated test runner for Python
 URL:            https://nose.readthedocs.org/en/latest/
-Source0:        http://pypi.python.org/packages/source/n/nose/nose-%{version}.tar.gz
+Source0:        https://pypi.python.org/packages/source/n/nose/nose-%{version}.tar.gz
 # Make compatible with coverage 4.1
 # https://github.com/nose-devs/nose/pull/1004
 Patch0:         python-nose-coverage4.patch
@@ -43,30 +24,17 @@ Patch3:         python-nose-readunicode.patch
 # Python now returns ModuleNotFoundError instead of the previous ImportError
 # https://github.com/nose-devs/nose/pull/1029
 Patch4:         python-nose-py36.patch
+# Remove a SyntaxWarning (other projects may treat it as error)
+Patch5:         python-nose-py38.patch
 
 BuildRequires:  dos2unix
 
-%description
-%{desc}
+%global _description %{expand:
+A deprecated test runner for Python.
 
-%package docs
-Summary:        Nose Documentation
-%if %{with docs}
-BuildRequires:  %{_bindir}/sphinx-build
-%endif
+See https://fedoraproject.org/wiki/Changes/DeprecateNose}
 
-%description docs
-Documentation for Nose.
-
-%package -n python2-%{modname}
-Summary:        %{summary}
-BuildRequires:  python2-devel
-BuildRequires:  python2-setuptools
-Requires:       python2-setuptools
-%{?python_provide:%python_provide python2-%{modname}}
-
-%description -n python2-%{modname}
-%{desc}
+%description %_description
 
 %package -n python3-%{modname}
 Summary:        %{summary}
@@ -75,114 +43,95 @@ BuildRequires:  python3-setuptools
 BuildRequires:  python3-coverage >= 3.4-1
 Requires:       python3-setuptools
 %{?python_provide:%python_provide python3-%{modname}}
-Obsoletes:      platform-python-%{modname} < %{version}-%{release}
+Conflicts:      python-%{modname} < %{version}-%{release}
+Obsoletes:      python-%{modname}-docs < 1.3.7-30
 
-%description -n python3-%{modname}
-%{desc}
+# This package is deprecated, no new packages in Fedora can depend on it
+# https://fedoraproject.org/wiki/Changes/DeprecateNose
+# Contact the change owners for help migrating to pytest
+Provides:       deprecated()
 
-This package installs the nose module and nosetests3 program that can discover
-python3 unit tests.
+%description -n python3-%{modname} %_description
 
 %prep
-%setup -qc
-pushd %{modname}-%{version}
-%autopatch -p1
+%autosetup -p1 -n %{modname}-%{version}
 dos2unix examples/attrib_plugin.py
-cp -pr lgpl.txt AUTHORS CHANGELOG examples NEWS README.txt ..
-popd
-mv %{modname}-%{version} python2
-cp -pr python2 python3
 
 %build
-pushd python2
-export RHEL_ALLOW_PYTHON2_FOR_BUILD=1
-%py2_build
-popd
-pushd python3
 %py3_build
-popd
 
 %install
 mkdir -p %{buildroot}%{_mandir}/man1
-pushd python2
-export RHEL_ALLOW_PYTHON2_FOR_BUILD=1
-%py2_install
-mv %{buildroot}%{_bindir}/nosetests{,-%{python2_version}}
-ln -sf nosetests-%{python2_version} %{buildroot}%{_bindir}/nosetests-2
-mv %{buildroot}%{_prefix}/man/man1/nosetests.1 %{buildroot}%{_mandir}/man1/nosetests-%{python2_version}.1
-ln -sf nosetests-%{python2_version}.1 %{buildroot}%{_mandir}/man1/nosetests-2.1
-popd
-pushd python3
 %py3_install
 mv %{buildroot}%{_bindir}/nosetests{,-%{python3_version}}
 ln -sf nosetests-%{python3_version} %{buildroot}%{_bindir}/nosetests-3
 mv %{buildroot}%{_prefix}/man/man1/nosetests.1 %{buildroot}%{_mandir}/man1/nosetests-%{python3_version}.1
 ln -sf nosetests-%{python3_version}.1 %{buildroot}%{_mandir}/man1/nosetests-3.1
-popd
-
-ln -sf nosetests-2 %{buildroot}%{_bindir}/nosetests
-ln -sf nosetests-2.1 %{buildroot}%{_mandir}/man1/nosetests.1
-
-%if %{with docs}
-pushd python2/doc
-  sphinx-build -b html -d .build/doctrees . .build/html
-  rm -vrf .build/html/.buildinfo .build/html/_sources
-  mv .build/html ../..
-  rm -vrf .build
-popd
-%endif
-cp -a python2/doc reST
-rm -vrf reST/{.static,.templates}
+ln -sf nosetests-3 %{buildroot}%{_bindir}/nosetests
+ln -sf nosetests-3.1 %{buildroot}%{_mandir}/man1/nosetests.1
 
 %check
-pushd python2
-export RHEL_ALLOW_PYTHON2_FOR_BUILD=1
-%{__python2} selftest.py
-popd
-pushd python3
 %{__python3} setup.py build_tests
 %{__python3} selftest.py
-popd
-
-%files -n python2-%{modname}
-%license lgpl.txt
-%{_bindir}/nosetests
-%{_bindir}/nosetests-2
-%{_bindir}/nosetests-%{python2_version}
-%{_mandir}/man1/nosetests.1*
-%{_mandir}/man1/nosetests-2.1*
-%{_mandir}/man1/nosetests-%{python2_version}.1*
-%{python2_sitelib}/nose-*.egg-info/
-%{python2_sitelib}/nose/
 
 %files -n python3-%{modname}
 %license lgpl.txt
-%exclude %{_bindir}/nosetests-3
+%doc AUTHORS CHANGELOG NEWS README.txt
+%{_bindir}/nosetests
+%{_bindir}/nosetests-3
 %{_bindir}/nosetests-%{python3_version}
-%exclude %{_mandir}/man1/nosetests-3.1*
+%{_mandir}/man1/nosetests.1*
+%{_mandir}/man1/nosetests-3.1*
 %{_mandir}/man1/nosetests-%{python3_version}.1*
 %{python3_sitelib}/nose-*.egg-info/
 %{python3_sitelib}/nose/
 
-%files docs
-%license lgpl.txt
-%doc AUTHORS CHANGELOG examples NEWS README.txt reST
-%if %{with docs}
-%doc html
-%endif
-
 %changelog
-* Mon Aug 06 2018 Petr Viktorin <pviktori@redhat.com> - 1.3.7-22
-- Remove unversioned executables (only *-3.6 should be provided)
+* Wed Jan 27 2021 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-33
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_34_Mass_Rebuild
 
-* Mon Jul 09 2018 Petr Viktorin <pviktori@redhat.com> - 1.3.7-21
-- Remove dependency on python2-coverage
-  https://bugzilla.redhat.com/show_bug.cgi?id=1595193
+* Wed Jul 29 2020 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-32
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_33_Mass_Rebuild
 
-* Mon Jun 25 2018 Petr Viktorin <pviktori@redhat.com> - 1.3.7-20
-- Allow Python 2 for build
-  see https://hurl.corp.redhat.com/rhel8-py2
-- Build without docs to fix FTBFS
+* Fri May 22 2020 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-31
+- Rebuilt for Python 3.9
+
+* Fri Jan 31 2020 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-30
+- Deprecate the package
+  https://fedoraproject.org/wiki/Changes/DeprecateNose
+- Drop the docs subpackage
+
+* Thu Jan 30 2020 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-29
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_32_Mass_Rebuild
+
+* Fri Nov 15 2019 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-28
+- Subpackage python2-nose has been removed
+  See https://fedoraproject.org/wiki/Changes/Mass_Python_2_Package_Removal
+
+* Thu Oct 31 2019 Petr Viktorin <pviktori@redhat.com> - 1.3.7-27
+- Remove build dependency on python2-coverage
+  Don't test coverage plugin on Python 2
+
+* Thu Oct 03 2019 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-26
+- Rebuilt for Python 3.8.0rc1 (#1748018)
+
+* Thu Aug 15 2019 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-25
+- Rebuilt for Python 3.8
+
+* Fri Jul 26 2019 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-24
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_31_Mass_Rebuild
+
+* Mon Jul 22 2019 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-23
+- Make /usr/bin/nosetests Python 3
+
+* Sat Feb 02 2019 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-22
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_30_Mass_Rebuild
+
+* Sat Jul 14 2018 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-21
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_29_Mass_Rebuild
+
+* Thu Jun 14 2018 Miro Hrončok <mhroncok@redhat.com> - 1.3.7-20
+- Rebuilt for Python 3.7
 
 * Fri Feb 09 2018 Fedora Release Engineering <releng@fedoraproject.org> - 1.3.7-19
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
